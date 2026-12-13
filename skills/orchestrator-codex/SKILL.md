@@ -34,7 +34,7 @@ python -B "<SKILL_DIR>/scripts/find_codex_thread.py" --cwd "<ABS_PROJECT_ROOT>"
 
 - `CACHED` and `AUTO_SELECTED` indicate a verified live binding. Reuse its `THREAD_ID` when the session's effective permissions fit the task and the user has not requested reconfiguration. Daemon bindings use `thread/loaded/list` and `thread/read`. Visible discovery uses a live local rollout writer. A past rollout alone is historical.
 - `MULTIPLE_MATCHES` requires the user's selection. Show UUID short code, model, effort, last activity, and first substantive message. Show whether the list was truncated. Include option `[0] Open and configure a new session`. Pass a chosen live UUID to `--select`. An explicit selection needs proof of project ownership and liveness.
-- `NOT_FOUND`, `HISTORICAL`, `DAEMON_SESSION_OFFLINE`, and `SANDBOX_SESSION_OFFLINE` lead to the new-session flow unless the user explicitly requests historical resume. `--refresh` rechecks the binding and preserves managed ownership and stopped records. `START_PENDING` means a visible launch is waiting for its readiness message. Check the window and refresh.
+- `NOT_FOUND`, `HISTORICAL`, `DAEMON_SESSION_OFFLINE`, and `SANDBOX_SESSION_OFFLINE` normally lead to a new session. Exceptions include the audit handoff in section 3 and user-requested historical resume. `--refresh` preserves managed ownership and stopped records. For `START_PENDING`, check the visible window for readiness and refresh.
 - `SESSION_PROBE_FAILED` leaves liveness unknown. Resolve the failure before launching or dispatching. For queue failures, refresh and determine whether the particular delivery was accepted before retrying. A resume warning can accompany queue exit `0`. Inspect stderr as well as the exit code.
 
 ```bash
@@ -75,6 +75,20 @@ python -B "<SKILL_DIR>/scripts/start_codex_window.py" --cwd "<ABS_PROJECT_ROOT>"
 
 `STARTED_AND_BOUND` or `RESUMED_AND_BOUND` with `DISPATCH_STATE: started` and `TURN_ID` confirms that the daemon accepted and started this delivery. Use that turn ID in transcript wait. `ALREADY_BOUND` keeps an existing binding and leaves this invocation's message unsent. `CONFIG_MISMATCH` stops before dispatch when the returned model, effort, sandbox, or approval is different. `DISPATCH_UNKNOWN` requires checking the rollout or queue before any retry. Treat `DAEMON_UNAVAILABLE` as a startup failure and use its diagnostic to resolve the CLI or daemon prerequisite.
 
+**Reuse the audit thread for implementation**
+
+When a read-only `AUDIT` leads to an authorized `SURGICAL_FIX` or `FEATURE_IMPL` in the same repository, reuse the UUID by default to retain context. Start a fresh session if the context is too large, the work moves to a completely unrelated module, or an independent cross-audit needs an unbiased view.
+
+In `DAEMON_MANAGED`, verify the binding still points to the audit UUID, then stop that binding. Leave the shared daemon running.
+
+```bash
+python -B "<SKILL_DIR>/scripts/start_codex_window.py" --cwd "<ABS_PROJECT_ROOT>" --stop
+```
+
+Check `TURN_STATUS` and `UNSUBSCRIBE_STATUS` separately. `STOPPED` confirms an idle or terminal turn. `--refresh` can report `DAEMON_SESSION_OFFLINE` from the stopped record alone, and `notSubscribed` applies only to this proxy. Confirm full unload (`UNSUBSCRIBE_STATUS: notLoaded` or UUID absent from `thread/loaded/list`), then resume the same UUID with `--resume "<UUID>" -s workspace-write -a never --dispatch-message "<TASK_MESSAGE>"`.
+
+In `VISIBLE_WINDOW`, `--stop` returns `SKIPPED_VISIBLE_WINDOW` and leaves the window open. Have the user close it before using `--resume "<UUID>" -s workspace-write -a on-request` with the same UUID, or open a new window if needed.
+
 **Historical resume and cleanup**
 
 List history only when the user asks to continue a saved conversation. Show numbered entries and any truncation. Confirm the UUID, model, effort, and sandbox before resuming.
@@ -85,13 +99,9 @@ python -B "<SKILL_DIR>/scripts/start_codex_window.py" --cwd "<ABS_PROJECT_ROOT>"
 python -B "<SKILL_DIR>/scripts/start_codex_window.py" --cwd "<ABS_PROJECT_ROOT>" --resume "<UUID>" --model "<MODEL>" --effort "<EFFORT>" --sandbox "<SANDBOX>" --approval never --dispatch-message "<TASK_MESSAGE>" --timeout 25
 ```
 
-The first resume command targets a visible window. Append `--approval on-request` for an authorized visible writing task. The second resume command targets the daemon and sends the delivery in the same connection using `excludeTurns: true` on `thread/resume`. Both paths validate UUID ownership. Use `--force-new` only for a user-authorized replacement, including an explicit replacement before a resume. Visible windows remain under user control. For a live managed binding, replacement stops if safe cleanup fails.
+Both paths verify UUID ownership. For visible writes, append `--approval on-request` to the first resume command. The second dispatches on the same connection as `thread/resume` with `excludeTurns: true`.
 
-```bash
-python -B "<SKILL_DIR>/scripts/start_codex_window.py" --cwd "<ABS_PROJECT_ROOT>" --stop
-```
-
-In daemon mode, read `TURN_STATUS` and `UNSUBSCRIBE_STATUS` separately. `STOPPED` confirms the project binding is marked stopped after the turn is verified idle or terminal. `notSubscribed` applies only to the current proxy. `SKIPPED_VISIBLE_WINDOW` directs the user to close the window. A legacy background PID requires project UUID ownership and a matching Windows process fingerprint. A legacy PID-only record lacks the evidence required for automatic termination. `--dry-run` is for start or resume planning. Combining it with `--stop` returns `INVALID_ARGUMENTS`.
+Use `--force-new` only for a user-authorized replacement, including before a resume. Failed managed cleanup blocks replacement. Stopping a legacy background process requires project UUID ownership and a matching Windows process fingerprint. A PID alone is insufficient. `--dry-run` plans a start or resume and returns `INVALID_ARGUMENTS` with `--stop`.
 
 ## 4. Dispatch and wait
 
