@@ -85,9 +85,9 @@ In `DAEMON_MANAGED`, verify the binding still points to the audit UUID, then sto
 python -B "<SKILL_DIR>/scripts/start_codex_window.py" --cwd "<ABS_PROJECT_ROOT>" --stop
 ```
 
-Check `TURN_STATUS` and `UNSUBSCRIBE_STATUS` separately. `STOPPED` confirms an idle or terminal turn. `--refresh` can report `DAEMON_SESSION_OFFLINE` from the stopped record alone, and `notSubscribed` applies only to this proxy. Confirm full unload (`UNSUBSCRIBE_STATUS: notLoaded` or UUID absent from `thread/loaded/list`), then resume the same UUID with `--resume "<UUID>" -s workspace-write -a never --dispatch-message "<TASK_MESSAGE>"`.
+Check `TURN_STATUS` and `UNSUBSCRIBE_STATUS` separately. `STOPPED` confirms an idle or terminal turn. `--refresh` can report `DAEMON_SESSION_OFFLINE` from the stopped record alone, and `notSubscribed` applies only to this proxy. Confirm full unload (`UNSUBSCRIBE_STATUS: notLoaded` or UUID absent from `thread/loaded/list`), then resume the same UUID with `--resume "<UUID>" --model "<MODEL>" --effort "<EFFORT>" -s workspace-write -a never --dispatch-message "<TASK_MESSAGE>"`.
 
-In `VISIBLE_WINDOW`, `--stop` returns `SKIPPED_VISIBLE_WINDOW` and leaves the window open. Have the user close it before using `--resume "<UUID>" -s workspace-write -a on-request` with the same UUID, or open a new window if needed.
+In `VISIBLE_WINDOW`, `--stop` returns `SKIPPED_VISIBLE_WINDOW` and leaves the window open. Have the user close it before using `--resume "<UUID>" --model "<MODEL>" --effort "<EFFORT>" -s workspace-write -a on-request` with the same UUID, or open a new window if needed.
 
 **Historical resume and cleanup**
 
